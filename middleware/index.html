@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard IoT Real-time</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #121212;
+            color: #e0e0e0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        #dashboard {
+            width: 100%;
+            max-width: 600px;
+            background-color: #1e1e1e;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        header {
+            background-color: #333;
+            padding: 20px 30px;
+            border-bottom: 1px solid #444;
+        }
+
+        header h1 {
+            margin: 0;
+            color: #fff;
+        }
+
+        header p {
+            margin: 5px 0 0;
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        main {
+            padding: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background-color: #2a2a2a;
+            border-radius: 10px;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .card-title {
+            font-size: 1.1em;
+            color: #aaa;
+            margin-bottom: 15px;
+        }
+
+        .card-value {
+            font-size: 2.5em;
+            font-weight: 600;
+            color: #fff;
+            line-height: 1.2;
+        }
+
+        /* Status khusus untuk pintu */
+        .card-value.pintu-terbuka {
+            color: #ff6b6b;
+        }
+
+        .card-value.pintu-tertutup {
+            color: #6bff9b;
+        }
+
+        .card-value.buzzer-on {
+            color: #ffc107;
+        }
+
+        .card-value.buzzer-off {
+            color: #6c757d;
+        }
+
+        footer {
+            background-color: #1e1e1e;
+            padding: 15px 30px;
+            border-top: 1px solid #444;
+            text-align: right;
+            font-size: 0.8em;
+            color: #666;
+        }
+
+        #status-koneksi {
+            color: #ffc107;
+            font-weight: bold;
+        }
+
+        #status-koneksi.connected {
+            color: #6bff9b;
+        }
+
+        .card.kontrol {
+            grid-column: 1 / -1;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+
+        .btn-kontrol {
+            padding: 12px 25px;
+            font-size: 1em;
+            font-weight: 600;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-buka {
+            background-color: #6bff9b;
+            color: #121212;
+        }
+
+        .btn-buka:hover {
+            background-color: #8cffb4;
+        }
+
+        .btn-tutup {
+            background-color: #ff6b6b;
+            color: #121212;
+        }
+
+        .btn-tutup:hover {
+            background-color: #ff8c8c;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="dashboard">
+        <header>
+            <h1>Dashboard Lemari Pendingin</h1>
+            <p>Data Sensor Real-time (Layer 4)</p>
+        </header>
+        <main>
+            <div class="card">
+                <div class="card-title">🌡️ Suhu</div>
+                <div class="card-value" id="data-suhu">- °C</div>
+            </div>
+            <div class="card">
+                <div class="card-title">🚪 Status Pintu</div>
+                <div class="card-value" id="data-pintu">-</div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔊 Buzzer</div>
+                <div class="card-value buzzer-off" id="data-buzzer">-</div>
+            </div>
+            <div class="card kontrol">
+                <button class="btn-kontrol btn-buka" id="btn-buka">Buka Servo</button>
+                <button class="btn-kontrol btn-tutup" id="btn-tutup">Tutup Servo</button>
+            </div>
+        </main>
+        <footer>
+            Status: <span id="status-koneksi">Menghubungkan...</span>
+        </footer>
+    </div>
+
+    <script>
+        // --- Logika JavaScript Sisi Klien (Browser) ---
+
+        // Ambil elemen-elemen dari HTML
+        const elSuhu = document.getElementById('data-suhu');
+        const elPintu = document.getElementById('data-pintu');
+        const elBuzzer = document.getElementById('data-buzzer');
+        const elStatus = document.getElementById('status-koneksi');
+        const btnBuka = document.getElementById('btn-buka');
+        const btnTutup = document.getElementById('btn-tutup');
+
+        // 1. Buat koneksi WebSocket ke server
+        const ws = new WebSocket('ws://' + window.location.host);
+
+        // 2. Saat koneksi berhasil terbuka
+        ws.onopen = () => {
+            console.log('Terhubung ke server WebSocket!');
+            elStatus.textContent = 'Terhubung';
+            elStatus.className = 'connected';
+        };
+
+        // 3. Saat ada PESAN MASUK dari server
+        ws.onmessage = (event) => {
+            console.log('Menerima data:', event.data);
+
+            const data = JSON.parse(event.data);
+
+            // Perbarui tampilan di halaman web
+            elSuhu.textContent = data.suhu.toFixed(2) + ' °C';
+            elPintu.textContent = data.pintu.charAt(0).toUpperCase() + data.pintu.slice(1);
+
+            if (data.pintu === "terbuka") {
+                elPintu.className = "card-value pintu-terbuka";
+            } else {
+                elPintu.className = "card-value pintu-tertutup";
+            }
+            elBuzzer.textContent = data.buzzer;
+            if (data.buzzer === "ON") {
+                elBuzzer.className = "card-value buzzer-on";
+            } else {
+                elBuzzer.className = "card-value buzzer-off";
+            }
+        };
+
+        // 4. Jika koneksi terputus
+        ws.onclose = () => {
+            console.log('Koneksi WebSocket terputus.');
+            elStatus.textContent = 'Terputus';
+            elStatus.className = '';
+        };
+
+        // 5. Jika ada error
+        ws.onerror = (error) => {
+            console.error('Error WebSocket:', error);
+            elStatus.textContent = 'Error';
+            elStatus.className = '';
+        };
+
+        // 6. Logika PENGIRIMAN PERINTAH
+        function kirimPerintah(perintah) {
+            if (ws.readyState === ws.OPEN) {
+                const pesan = { perintah: perintah };
+                ws.send(JSON.stringify(pesan));
+                console.log('Mengirim perintah:', pesan);
+            } else {
+                console.error('WebSocket tidak terhubung.');
+            }
+        }
+
+        btnBuka.onclick = () => {
+            kirimPerintah('BUKA_SERVO');
+        };
+
+        btnTutup.onclick = () => {
+            kirimPerintah('TUTUP_SERVO');
+        };
+    </script>
+
+</body>
+
+</html>
