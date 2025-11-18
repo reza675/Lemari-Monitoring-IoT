@@ -78,12 +78,12 @@ class SensorProvider with ChangeNotifier {
     }
   }
 
-  void openDoor() {
-    _wsService.sendCommand('BUKA_SERVO');
-  }
+  // void openDoor() {
+  //   _wsService.sendCommand('BUKA_SERVO');
+  // }
 
   void closeDoor() {
-    _wsService.sendCommand('TUTUP_SERVO');
+    _wsService.sendCommand('TUTUP_PAKSA');
   }
 
   void reconnect() {

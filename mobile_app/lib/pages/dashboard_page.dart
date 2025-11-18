@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../providers/sensor_provider.dart';
 import '../models/sensor_data.dart';
 import 'history_page.dart';
+import 'settings_page.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
@@ -16,6 +17,34 @@ class DashboardPage extends StatelessWidget {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: "Ganti IP Server",
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ).then((value) {
+                // 'value' adalah true jika user menekan tombol Simpan
+                if (value == true) {
+                   // Beritahu user untuk restart aplikasi
+                   showDialog(
+                     context: context,
+                     builder: (ctx) => AlertDialog(
+                       title: const Text("Pengaturan Disimpan"),
+                       content: const Text("Mohon tutup aplikasi sepenuhnya dan buka kembali agar IP baru aktif."),
+                       actions: [
+                         TextButton(
+                           onPressed: () => Navigator.pop(ctx),
+                           child: const Text("OK"),
+                         )
+                       ],
+                     ),
+                   );
+                }
+              });
+            },
+          ),
           Consumer<SensorProvider>(
             builder: (context, provider, _) {
               return IconButton(
@@ -301,24 +330,12 @@ class DashboardPage extends StatelessWidget {
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: provider.isConnected ? provider.openDoor : null,
-                    icon: const Icon(Icons.lock_open),
-                    label: const Text('Buka Pintu'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
+                
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: provider.isConnected ? provider.closeDoor : null,
-                    icon: const Icon(Icons.lock),
-                    label: const Text('Tutup Pintu'),
+                    icon: const Icon(Icons.published_with_changes),
+                    label: const Text('Tutup Paksa / Reset Servo'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green,
                       foregroundColor: Colors.white,
