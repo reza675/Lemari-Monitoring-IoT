@@ -25,7 +25,6 @@ class DashboardPage extends StatelessWidget {
                 context,
                 MaterialPageRoute(builder: (_) => const SettingsPage()),
               ).then((value) {
-                // 'value' adalah true jika user menekan tombol Simpan
                 if (value == true) {
                    // Beritahu user untuk restart aplikasi
                    showDialog(
