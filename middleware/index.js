@@ -52,13 +52,13 @@ wss.on('connection', (ws) => {
       const data = JSON.parse(message);
       console.log('[PERINTAH DARI BROWSER]', data);
       
-      if (data.perintah === 'BUKA_SERVO') {
-        client.publish('lemari/perintah/servo', 'BUKA');
-        console.log('-> (MQTT) Mengirim BUKA ke ESP32');
+      if (data.perintah === 'TUTUP_PAKSA') {
+        client.publish('lemari/perintah/servo', 'TUTUP_PAKSA');
+        console.log('-> (MQTT) Mengirim TUTUP_PAKSA ke ESP32 (Memicu servo kick)');
       } 
-      else if (data.perintah === 'TUTUP_SERVO') {
-        client.publish('lemari/perintah/servo', 'TUTUP');
-        console.log('-> (MQTT) Mengirim TUTUP ke ESP32');
+      else if (data.perintah === 'BUKA_SERVO' || data.perintah === 'TUTUP_SERVO') {
+         client.publish('lemari/perintah/servo', 'TUTUP_PAKSA');
+         console.log('-> (MQTT) Mengkonversi perintah lama menjadi: TUTUP_PAKSA');
       }
     } catch (e) {
       console.error('Bukan JSON dari browser:', e);

@@ -13,14 +13,17 @@ class SensorProvider with ChangeNotifier {
   bool _isConnected = false;
   String? _errorMessage;
 
+  bool _isListening = false;
+
   // Untuk tracking notifikasi agar tidak spam
   DateTime? _lastSuhuAlert;
   DateTime? _lastPintuAlert;
   final Duration _alertCooldown = const Duration(minutes: 2);
 
   SensorProvider({required String serverUrl})
-    : _wsService = WebSocketService(serverUrl: serverUrl) {
-    _initialize();
+      : _wsService = WebSocketService(serverUrl: serverUrl) {
+    // dimatiin biar aplikasi tidak hang saat start awal.
+    // _initialize(); 
   }
 
   SensorData? get currentData => _currentData;
@@ -29,24 +32,29 @@ class SensorProvider with ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   Future<void> _initialize() async {
-    await _notificationService.initialize();
-    _wsService.connect();
+    if (!_isListening) {
+      await _notificationService.initialize();
 
-    _wsService.dataStream.listen(
-      (data) {
-        _currentData = data;
-        _addToHistory(data);
-        _isConnected = true;
-        _errorMessage = null;
-        _checkAlerts(data);
-        notifyListeners();
-      },
-      onError: (error) {
-        _errorMessage = 'Connection error: $error';
-        _isConnected = false;
-        notifyListeners();
-      },
-    );
+      _wsService.dataStream.listen(
+        (data) {
+          _currentData = data;
+          _addToHistory(data);
+          _isConnected = true;
+          _errorMessage = null;
+          _checkAlerts(data);
+          notifyListeners();
+        },
+        onError: (error) {
+          _errorMessage = 'Connection error: $error';
+          _isConnected = false;
+          notifyListeners();
+        },
+      );
+
+      _isListening = true;
+    }
+
+    _wsService.connect();
   }
 
   void _addToHistory(SensorData data) {
@@ -87,7 +95,7 @@ class SensorProvider with ChangeNotifier {
   }
 
   void reconnect() {
-    _wsService.connect();
+    _initialize();
   }
 
   @override
@@ -95,4 +103,4 @@ class SensorProvider with ChangeNotifier {
     _wsService.dispose();
     super.dispose();
   }
-}
+} 

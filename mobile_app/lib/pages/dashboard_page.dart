@@ -17,54 +17,10 @@ class DashboardPage extends StatelessWidget {
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            tooltip: "Ganti IP Server",
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SettingsPage()),
-              ).then((value) {
-                if (value == true) {
-                   // Beritahu user untuk restart aplikasi
-                   showDialog(
-                     context: context,
-                     builder: (ctx) => AlertDialog(
-                       title: const Text("Pengaturan Disimpan"),
-                       content: const Text("Mohon tutup aplikasi sepenuhnya dan buka kembali agar IP baru aktif."),
-                       actions: [
-                         TextButton(
-                           onPressed: () => Navigator.pop(ctx),
-                           child: const Text("OK"),
-                         )
-                       ],
-                     ),
-                   );
-                }
-              });
-            },
-          ),
-          Consumer<SensorProvider>(
-            builder: (context, provider, _) {
-              return IconButton(
-                icon: Icon(
-                  provider.isConnected ? Icons.cloud_done : Icons.cloud_off,
-                ),
-                onPressed: () {
-                  if (!provider.isConnected) {
-                    provider.reconnect();
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Mencoba menyambung ulang...'),
-                      ),
-                    );
-                  }
-                },
-              );
-            },
-          ),
+          // Tombol History
           IconButton(
             icon: const Icon(Icons.history),
+            tooltip: "Riwayat Data",
             onPressed: () {
               Navigator.push(
                 context,
@@ -72,23 +28,110 @@ class DashboardPage extends StatelessWidget {
               );
             },
           ),
+          // Tombol Settings
+          IconButton(
+            icon: const Icon(Icons.settings),
+            tooltip: "Konfigurasi IP",
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SettingsPage()),
+              ).then((value) {
+                // Jika user menyimpan settingan baru (value == true)
+                if (value == true) {
+                  showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text("Pengaturan Disimpan"),
+                      content: const Text(
+                          "IP baru telah disimpan.\n\nSilakan tekan tombol 'Hubungkan' atau Restart aplikasi jika perlu."),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text("OK"),
+                        )
+                      ],
+                    ),
+                  );
+                }
+              });
+            },
+          ),
         ],
       ),
       body: Consumer<SensorProvider>(
         builder: (context, provider, _) {
+          // --- LOGIKA BARU DI SINI ---
+          // Jika data belum ada (aplikasi baru buka / belum konek)
           if (provider.currentData == null) {
-            return const Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Menghubungkan ke server...'),
-                ],
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Ikon besar untuk status kosong
+                    Icon(
+                      Icons.cloud_off_rounded, 
+                      size: 80, 
+                      color: Colors.grey[400]
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    const Text(
+                      'Tidak Ada Data',
+                      style: TextStyle(
+                        fontSize: 22, 
+                        fontWeight: FontWeight.bold,
+                        color: Colors.grey,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    
+                    const Text(
+                      'Pastikan IP Address Laptop/Server sudah benar di menu Settings, lalu tekan tombol di bawah.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.black54),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Tombol untuk memicu koneksi manual
+                    ElevatedButton.icon(
+                      onPressed: () {
+                        provider.reconnect();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Mencoba menghubungkan ke server...')),
+                        );
+                      },
+                      icon: const Icon(Icons.wifi_tethering),
+                      label: const Text('HUBUNGKAN KE SERVER'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 32, 
+                          vertical: 16
+                        ),
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    
+                    // Tampilkan error jika ada (misal koneksi gagal)
+                    if (provider.errorMessage != null)
+                       Padding(
+                         padding: const EdgeInsets.only(top: 24.0),
+                         child: Text(
+                           'Error: ${provider.errorMessage}',
+                           style: const TextStyle(color: Colors.red),
+                           textAlign: TextAlign.center,
+                         ),
+                       ),
+                  ],
+                ),
               ),
             );
           }
 
+          // Jika Data ADA, tampilkan Dashboard seperti biasa
           final data = provider.currentData!;
 
           return RefreshIndicator(
@@ -102,23 +145,14 @@ class DashboardPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Status Card
                   _buildStatusCard(provider),
                   const SizedBox(height: 16),
-
-                  // Temperature Card
                   _buildTemperatureCard(data),
                   const SizedBox(height: 16),
-
-                  // Door Status Card
                   _buildDoorStatusCard(data, provider),
                   const SizedBox(height: 16),
-
-                  // Buzzer Status Card
                   _buildBuzzerStatusCard(data),
                   const SizedBox(height: 16),
-
-                  // Control Panel
                   _buildControlPanel(provider),
                 ],
               ),
@@ -129,6 +163,8 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
+  // --- Widget-widget kecil di bawah ini sama persis seperti sebelumnya ---
+  
   Widget _buildStatusCard(SensorProvider provider) {
     return Card(
       color: provider.isConnected ? Colors.green[50] : Colors.red[50],
@@ -169,7 +205,6 @@ class DashboardPage extends StatelessWidget {
 
   Widget _buildTemperatureCard(SensorData data) {
     final isNormal = data.isSuhuNormal;
-
     return Card(
       color: isNormal ? Colors.blue[50] : Colors.orange[50],
       child: Padding(
@@ -226,7 +261,6 @@ class DashboardPage extends StatelessWidget {
 
   Widget _buildDoorStatusCard(SensorData data, SensorProvider provider) {
     final isTerbuka = data.isPintuTerbuka;
-
     return Card(
       color: isTerbuka ? Colors.red[50] : Colors.green[50],
       child: Padding(
@@ -276,7 +310,6 @@ class DashboardPage extends StatelessWidget {
 
   Widget _buildBuzzerStatusCard(SensorData data) {
     final isBuzzerOn = data.isBuzzerOn;
-
     return Card(
       color: isBuzzerOn ? Colors.yellow[50] : Colors.grey[50],
       child: Padding(
@@ -329,7 +362,6 @@ class DashboardPage extends StatelessWidget {
             const SizedBox(height: 16),
             Row(
               children: [
-                
                 Expanded(
                   child: ElevatedButton.icon(
                     onPressed: provider.isConnected ? provider.closeDoor : null,
