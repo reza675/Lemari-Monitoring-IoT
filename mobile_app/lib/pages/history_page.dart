@@ -11,39 +11,132 @@ class HistoryPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Riwayat Data'),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-      ),
-      body: Consumer<SensorProvider>(
-        builder: (context, provider, _) {
-          if (provider.history.isEmpty) {
-            return const Center(child: Text('Belum ada data riwayat'));
-          }
-
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Chart Suhu
-                _buildTemperatureChart(provider.history),
-                const SizedBox(height: 24),
-
-                // List History
-                const Text(
-                  'Log Historis',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                ...provider.history
-                    .take(50)
-                    .map((data) => _buildHistoryItem(data)),
-              ],
+        flexibleSpace: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2196F3), Color(0xFF1976D2)],
             ),
-          );
-        },
+          ),
+        ),
+        title: const Text(
+          'Riwayat Data Sensor',
+          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.5),
+        ),
+        backgroundColor: Colors.transparent,
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF2196F3), Color(0xFF1976D2)],
+          ),
+        ),
+        child: Consumer<SensorProvider>(
+          builder: (context, provider, _) {
+            if (provider.history.isEmpty) {
+              return SafeArea(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(30),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.1),
+                              blurRadius: 20,
+                              spreadRadius: 5,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.history_rounded,
+                          size: 80,
+                          color: Colors.grey[400],
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      const Text(
+                        'Belum ada data riwayat',
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(
+                  top: 20,
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Chart Suhu
+                    _buildTemperatureChart(provider.history),
+                    const SizedBox(height: 24),
+
+                    // List History Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.3),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.list_alt_rounded,
+                            color: Colors.white.withOpacity(0.9),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Text(
+                            'Log Historis (50 Terakhir)',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white.withOpacity(0.9),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ...provider.history
+                        .take(50)
+                        .map((data) => _buildHistoryItem(data)),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -60,17 +153,50 @@ class HistoryPage extends StatelessWidget {
     final minY = minTemp - padding - 1;
     final maxY = maxTemp + padding + 1;
 
-    return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 20,
+            spreadRadius: 2,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 20, 16),
+        padding: const EdgeInsets.fromLTRB(16, 20, 20, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              '📊 Grafik Suhu (20 Data Terakhir)',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Row(
+              children: [
+                Container(  
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2196F3), Color(0xFF1976D2)],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.insert_chart_rounded,
+                    color: Colors.white,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Text(
+                  'Grafik Suhu (20 Data Terakhir)',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF263238),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 24),
             SizedBox(
@@ -132,7 +258,7 @@ class HistoryPage extends StatelessWidget {
                               value.toInt() < recentData.length) {
                             final time = DateFormat(
                               'HH:mm',
-                            ).format(recentData[value.toInt()].waktu);
+                            ).format(recentData[value.toInt()].waktu.toLocal());
                             return Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
@@ -232,25 +358,38 @@ class HistoryPage extends StatelessWidget {
   Widget _buildHistoryItem(SensorData data) {
     final isNormal = data.isSuhuNormal;
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(
-          color: !isNormal
-              ? Colors.orange.withOpacity(0.5)
-              : Colors.transparent,
-          width: 1,
-        ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: !isNormal
+            ? Border.all(color: Colors.orange.withOpacity(0.5), width: 2)
+            : null,
+        boxShadow: [
+          BoxShadow(
+            color: (!isNormal ? Colors.orange : Colors.blue).withOpacity(0.1),
+            blurRadius: 8,
+            spreadRadius: 1,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: isNormal
-              ? Colors.blue.withOpacity(0.1)
-              : Colors.orange.withOpacity(0.1),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: isNormal
+                  ? [const Color(0xFF2196F3), const Color(0xFF1976D2)]
+                  : [const Color(0xFFFF9800), const Color(0xFFF57C00)],
+            ),
+            shape: BoxShape.circle,
+          ),
           child: Icon(
             isNormal ? Icons.thermostat_auto : Icons.warning_amber_rounded,
-            color: isNormal ? Colors.blue : Colors.orange,
+            color: Colors.white,
             size: 20,
           ),
         ),
@@ -289,7 +428,7 @@ class HistoryPage extends StatelessWidget {
           ],
         ),
         subtitle: Text(
-          DateFormat('dd MMM yyyy, HH:mm:ss').format(data.waktu),
+          DateFormat('dd MMM yyyy, HH:mm:ss').format(data.waktu.toLocal()),
           style: const TextStyle(fontSize: 12, color: Colors.black54),
         ),
       ),

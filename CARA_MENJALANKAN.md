@@ -1,5 +1,17 @@
 # Cara Menjalankan Sistem Lengkap
 
+## ⚠️ PENTING: Atasi Masalah Koneksi
+
+**Jika mobile app tidak bisa terhubung ke server, baca file:**
+📄 **[TROUBLESHOOTING_KONEKSI.md](TROUBLESHOOTING_KONEKSI.md)**
+
+**Langkah Cepat:**
+1. Jalankan `middleware/allow-firewall.bat` **as Administrator** untuk membuka port 3000
+2. Pastikan HP dan komputer dalam WiFi yang sama
+3. Update IP di Settings mobile app sesuai IP komputer Anda
+
+---
+
 ## Persiapan
 
 ### 1. Cek IP Address Komputer Anda
@@ -7,7 +19,7 @@
 ```powershell
 ipconfig
 ```
-Lihat di "IPv4 Address", misalnya: `192.168.1.100`
+Lihat di "IPv4 Address" bagian WiFi, misalnya: `10.150.254.187`
 
 **Linux/Mac:**
 ```bash
@@ -16,12 +28,20 @@ ifconfig
 ip addr
 ```
 
-### 2. Update Konfigurasi Mobile App
-Edit `mobile_app/lib/main.dart` baris 18:
-```dart
-const String middlewareUrl = 'ws://192.168.1.100:3000';
-```
-Ganti `192.168.1.100` dengan IP address komputer Anda.
+### 2. Buka Windows Firewall untuk Port 3000 (WAJIB!)
+**Cara Mudah:**
+1. Klik kanan `middleware/allow-firewall.bat`
+2. Pilih **"Run as administrator"**
+
+**Cara Manual:** Lihat [TROUBLESHOOTING_KONEKSI.md](TROUBLESHOOTING_KONEKSI.md)
+
+### 3. Update IP di Mobile App
+**TIDAK PERLU edit kode!** Cukup:
+1. Buka aplikasi mobile
+2. Pergi ke halaman **Settings**
+3. Masukkan IP komputer (contoh: `10.150.254.187`)
+4. Klik "Simpan"
+5. **Restart aplikasi**
 
 ## Langkah Menjalankan
 
@@ -31,8 +51,9 @@ cd middleware
 node index.js
 ```
 ✅ Tunggu hingga muncul:
+- `[OK] Server Web & API berjalan di http://0.0.0.0:3000`
+- `[OK] Dapat diakses dari IP lokal: http://10.150.254.187:3000`
 - `[OK] Terhubung ke Broker MQTT`
-- `[OK] Server Web & API berjalan di http://localhost:3000`
 
 ### Step 2: Jalankan ESP32 (Wokwi Simulator)
 1. Buka Wokwi atau PlatformIO

@@ -19,6 +19,7 @@ const char* MQTT_CLIENT_ID = "LemariPendingin_ESP32_01";
 #define SENSOR_PIN 18
 #define DOOR_PIN 5
 #define SERVO_PIN 27
+#define SERVO2_PIN 26
 #define BUZZER_PIN 4
 #define LED_HIJAU_PIN 13
 #define LED_MERAH_PIN 14
@@ -28,6 +29,7 @@ PubSubClient client(espClient);
 OneWire oneWire(SENSOR_PIN);
 DallasTemperature sensors(&oneWire);
 Servo myServo;
+Servo myServo2;
 
 long lastMsgTime = 0;
 char msg[150];
@@ -65,11 +67,14 @@ void callback(char* topic, byte* payload, unsigned int length) {
   }
 
   if (strcmp(topic, MQTT_TOPIC_CMD_SERVO) == 0) {
-    if (payloadString == "TUTUP_PAKSA" || payloadString == "BUKA") {
-      Serial.println("Servo bergerak: TUTUP PAKSA / RESET");
-      myServo.write(120);
-      delay(1000);
-      myServo.write(0);
+    if (payloadString == "TUTUP") {
+      Serial.println("PERINTAH DITERIMA: Menutup Pintu Paksa");
+      tutupPintuHalus();
+      // myServo.write(180);
+      // myServo2.write(0);
+      // delay(1000);
+      // myServo.write(0);
+      // myServo2.write(180);
     }
   }
 }
@@ -125,9 +130,12 @@ void handleDoorAlarm() {
 
       if (now - waktuPintuTerbuka > DURASI_AUTOCLOSE) {
         Serial.println("AUTOCLOSE: Menutup paksa pintu...");
-        myServo.write(120);
-        delay(1000);
-        myServo.write(0);
+        tutupPintuHalus();
+        // myServo.write(180);
+        // myServo2.write(0);
+        // delay(1000);
+        // myServo.write(0);
+        // myServo2.write(180);
         waktuPintuTerbuka = millis(); // Reset timer setelah tutup paksa
       }
     }
@@ -198,6 +206,44 @@ void handleSensorPublishing() {
     client.publish(MQTT_TOPIC_SENSOR, jsonMsg.c_str());
   }
 }
+// Fungsi untuk menggerakkan kedua servo secara perlahan (Smooth Sweep)
+// Fungsi Gerakan: Servo 1 (180 derajat) & Servo 2 (90 derajat)
+void tutupPintuHalus() {
+  Serial.println("Mulai gerakan: Servo1 (180°) & Servo2 (90°)...");
+    myServo.write(180); 
+    myServo2.write(180 - (180 / 2));
+
+    delay(1500);
+
+  if (digitalRead(DOOR_PIN) == LOW) {
+    Serial.println("SENSOR: Pintu tertutup! Mematikan Alarm segera...");
+
+    digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_MERAH_PIN, LOW);
+    digitalWrite(LED_HIJAU_PIN, LOW); 
+
+    isPintuTerbuka = false;
+    statusBuzzerLokal = false;
+    statusBuzzerRemot = false;
+    isBuzzerOn = false;
+    timerPintuBerjalan = false; 
+  } else {
+    Serial.println("SENSOR: Pintu masih terdeteksi terbuka (Gagal nutup?)");
+  }
+
+  Serial.println("Menahan posisi kunci 1 detik...");
+  delay(1000); 
+
+  // --- TAHAP 2: SERVO KEMBALI (Mundur Bertahap) ---
+  // Alarm sudah mati, sekarang servo boleh kembali santai
+  // for (int pos = 180; pos >= 0; pos -= 2) { 
+  //   myServo.write(pos);
+  //   myServo2.write(180 - (pos / 2));
+  //   delay(20); 
+  // }
+  
+  // Serial.println("Servo kembali ke posisi standby.");
+}
 
 void setup() {
   // Inisialisasi Serial Monitor
@@ -216,6 +262,8 @@ void setup() {
   sensors.begin();
   myServo.attach(SERVO_PIN);
   myServo.write(0);
+  myServo2.attach(SERVO2_PIN); 
+  myServo2.write(180);
 
   setupWifi();
 
