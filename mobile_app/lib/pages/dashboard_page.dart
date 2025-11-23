@@ -635,6 +635,7 @@ Widget _buildTemperatureCard(SensorData data) {
     );
   }
 
+
   Widget _buildControlPanel(SensorProvider provider) {
     return Card(
       child: Padding(
@@ -651,11 +652,30 @@ Widget _buildTemperatureCard(SensorData data) {
               children: [
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: provider.isConnected ? provider.closeDoor : null,
-                    icon: const Icon(Icons.published_with_changes),
-                    label: const Text('Tutup Paksa / Reset Servo'),
+                    // controlDoor dengan parameter 'BUKA'
+                    onPressed: provider.isConnected 
+                        ? () => provider.controlDoor('BUKA') 
+                        : null,
+                    icon: const Icon(Icons.lock_open_rounded),
+                    label: const Text('Buka'),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green,
+                      backgroundColor: Colors.green, 
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    // controlDoor dengan parameter 'TUTUP'
+                    onPressed: provider.isConnected 
+                        ? () => provider.controlDoor('TUTUP') 
+                        : null,
+                    icon: const Icon(Icons.lock_outline_rounded),
+                    label: const Text('Tutup'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),

@@ -23,9 +23,14 @@ const char* MQTT_CLIENT_ID = "LemariPendingin_ESP32_01";
 #define BUZZER_PIN 4
 #define LED_HIJAU_PIN 13
 #define LED_MERAH_PIN 14
+#define TRIG_PIN 32
+#define ECHO_PIN 33
 
-// batas suhu
 const float BATAS_SUHU_PANAS = 35.0; 
+const long DURASI_ALARM_BUZZER = 30000;
+const long DURASI_AUTOCLOSE = 40000;
+const int JARAK_DETEKSI_BUKA = 5; 
+const long DURASI_TAHAN_SENSOR = 3000; 
 
 WiFiClient espClient;
 PubSubClient client(espClient);
@@ -35,108 +40,157 @@ Servo myServo;
 Servo myServo2;
 
 long lastMsgTime = 0;
-char msg[150];
-
-const long DURASI_ALARM_BUZZER = 30000;
-const long DURASI_AUTOCLOSE = 40000;
 unsigned long waktuPintuTerbuka = 0;
 bool timerPintuBerjalan = false;
 
 bool statusBuzzerLokal = false;
 bool statusBuzzerRemot = false;
+bool statusBuzzerSuhu = false;
 bool isBuzzerOn = false;
 
-bool statusBuzzerSuhu = false; 
 bool isPintuTerbuka = false;
+unsigned long waktuMulaiDeteksiTangan = 0;
+bool tanganTerdeteksi = false;
 
 void callback(char* topic, byte* payload, unsigned int length) {
-  Serial.print("Pesan masuk [");
-  Serial.print(topic);
-  Serial.print("]: ");
-
   String payloadString = "";
   for (int i = 0; i < length; i++) {
     payloadString += (char)payload[i];
   }
-  Serial.println(payloadString);
+  Serial.print("Pesan masuk ["); Serial.print(topic); Serial.print("]: "); Serial.println(payloadString);
 
   if (strcmp(topic, MQTT_TOPIC_CMD_BUZZER) == 0) {
     if (payloadString == "ON") {
       statusBuzzerRemot = true;
-      Serial.println("Buzzer dinyalakan via Remote");
     } else {
       statusBuzzerRemot = false;
-      Serial.println("Buzzer dimatikan via Remote");
     }
   }
 
   if (strcmp(topic, MQTT_TOPIC_CMD_SERVO) == 0) {
     if (payloadString == "TUTUP") {
-      Serial.println("PERINTAH DITERIMA: Menutup Pintu Paksa");
       tutupPintuHalus();
+    } else if (payloadString == "BUKA") { // Tambahan perintah BUKA manual via MQTT
+      bukaPintuOtomatis();
     }
   }
 }
 
 void setupWifi() {
   delay(10);
-  Serial.println();
-  Serial.print("Menghubungkan ke WiFi: ");
-  Serial.println(WIFI_SSID);
-
+  Serial.print("Menghubungkan ke WiFi: "); Serial.println(WIFI_SSID);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");
   }
-
-  Serial.println("");
-  Serial.println("WiFi Terhubung!");
-  Serial.print("IP Address: ");
-  Serial.println(WiFi.localIP());
+  Serial.println("\nWiFi Terhubung!");
 }
 
 void reconnect() {
   while (!client.connected()) {
-    Serial.print("Mencoba koneksi MQTT...");
+    Serial.print("Koneksi MQTT...");
     if (client.connect(MQTT_CLIENT_ID, MQTT_USER, MQTT_PASSWORD)) {
       Serial.println("Terhubung!");
       client.subscribe(MQTT_TOPIC_CMD_BUZZER);
       client.subscribe(MQTT_TOPIC_CMD_SERVO);
     } else {
-      Serial.print("Gagal, rc=");
-      Serial.print(client.state());
-      Serial.println(" coba lagi dalam 5 detik");
-      delay(5000);
+      Serial.print("Gagal, rc="); Serial.print(client.state()); delay(5000);
     }
   }
 }
 
+long bacaJarak() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+
+  long duration = pulseIn(ECHO_PIN, HIGH, 30000); // Timeout 30ms biar tidak blocking lama
+  if (duration == 0) return 999; // Jika timeout, anggap jauh
+  return duration * 0.034 / 2;
+}
+
+void handleUltrasonicOpen() {
+  if (isPintuTerbuka) {
+    tanganTerdeteksi = false; 
+    return;
+  }
+
+  long jarak = bacaJarak();
+  if (jarak > 0 && jarak <= JARAK_DETEKSI_BUKA) {
+    if (!tanganTerdeteksi) {
+      waktuMulaiDeteksiTangan = millis();
+      tanganTerdeteksi = true;
+      Serial.println("SENSOR: Tangan terdeteksi... Tahan...");
+    } else {
+      if (millis() - waktuMulaiDeteksiTangan >= DURASI_TAHAN_SENSOR) {
+        Serial.println("SENSOR: Valid 3 detik! Membuka Pintu...");
+        digitalWrite(BUZZER_PIN, HIGH); delay(200); digitalWrite(BUZZER_PIN, LOW);
+        bukaPintuOtomatis();
+        tanganTerdeteksi = false; // Reset
+      }
+    }
+  } else {
+    if (tanganTerdeteksi) {
+      Serial.println("SENSOR: Tangan menjauh/hilang. Reset.");
+      tanganTerdeteksi = false;
+    }
+  }
+}
+
+void bukaPintuOtomatis() {
+  Serial.println("SERVO: Membuka Pintu (0 & 180)...");
+  myServo.write(0);
+  myServo2.write(180);
+  
+  // Beri waktu servo bergerak
+  delay(1000);
+  isPintuTerbuka = true; // Update status logic
+}
+
+void tutupPintuHalus() {
+  Serial.println("SERVO: Menutup Pintu (180 & 90)...");
+  // Posisi TUTUP/KUNCI
+  myServo.write(180); 
+  myServo2.write(0));
+
+  delay(1500);
+
+  if (digitalRead(DOOR_PIN) == LOW) {
+    Serial.println("SENSOR: Pintu tertutup rapat.");
+    digitalWrite(BUZZER_PIN, LOW);
+    digitalWrite(LED_MERAH_PIN, LOW);
+    digitalWrite(LED_HIJAU_PIN, LOW); 
+    isPintuTerbuka = false;
+    statusBuzzerLokal = false;
+    statusBuzzerRemot = false;
+    // statusBuzzerSuhu biarkan saja (tergantung suhu)
+    isBuzzerOn = false;
+    timerPintuBerjalan = false; 
+  } else {
+    Serial.println("SENSOR: Pintu masih terbuka (Gagal nutup?)");
+  }
+  delay(1000); 
+}
+
 void handleDoorAlarm() {
   unsigned long now = millis();
-
   if (isPintuTerbuka) {
     if (!timerPintuBerjalan) {
       waktuPintuTerbuka = now;
       timerPintuBerjalan = true;
-      Serial.println("PINTU TERBUKA: Timer dimulai.");
     } else {
       if (now - waktuPintuTerbuka > DURASI_ALARM_BUZZER && !statusBuzzerLokal) {
         statusBuzzerLokal = true;
-        Serial.println("ALARM LOKAL: Pintu terbuka terlalu lama!");
       }
-
       if (now - waktuPintuTerbuka > DURASI_AUTOCLOSE) {
-        Serial.println("AUTOCLOSE: Menutup paksa pintu...");
         tutupPintuHalus();
         waktuPintuTerbuka = millis();
       }
     }
   } else {
-    if (timerPintuBerjalan) {
-      Serial.println("PINTU TERTUTUP: Timer direset.");
-    }
     timerPintuBerjalan = false;
     statusBuzzerLokal = false;
   }
@@ -155,134 +209,75 @@ void handleBuzzerControl() {
 }
 
 void handleGreenLed() {
-  if (isPintuTerbuka) {
-    digitalWrite(LED_HIJAU_PIN, HIGH);
-  } else {
-    digitalWrite(LED_HIJAU_PIN, LOW);
-  }
+  if (isPintuTerbuka) digitalWrite(LED_HIJAU_PIN, HIGH);
+  else digitalWrite(LED_HIJAU_PIN, LOW);
 }
 
 void handleSensorPublishing() {
   long now = millis();
-  if (now - lastMsgTime > 5000) { // Kirim setiap 5 detik
+  if (now - lastMsgTime > 5000) {
     lastMsgTime = now;
-
     sensors.requestTemperatures();
     float suhu = sensors.getTempCByIndex(0);
 
-    // Debugging Suhu ke Serial Monitor
-    Serial.print("Bacaan Sensor: ");
-    Serial.print(suhu);
-    Serial.println(" C");
+    if (suhu == -127.00) { Serial.println("Error: Sensor suhu!"); return; }
 
-    if (suhu == -127.00) {
-      Serial.println("Error: Sensor suhu tidak terdeteksi!");
-      return;
-    }
-
-    if (suhu >= BATAS_SUHU_PANAS) {
-      if (!statusBuzzerSuhu) {
-        Serial.println("PERINGATAN: Suhu mencapai batas! Menyalakan Buzzer.");
-      }
-      statusBuzzerSuhu = true;
-    } else {
-      if (statusBuzzerSuhu) {
-        Serial.println("INFO: Suhu kembali normal. Mematikan Buzzer.");
-      }
-      statusBuzzerSuhu = false;
-    }
+    // Logika Alarm Suhu
+    if (suhu >= BATAS_SUHU_PANAS) statusBuzzerSuhu = true;
+    else statusBuzzerSuhu = false;
 
     String statusPintuStr = (isPintuTerbuka) ? "terbuka" : "tertutup";
     String statusBuzzerStr = (isBuzzerOn) ? "on" : "off";
 
-    Serial.println("-----------------------------");
-    Serial.print("Suhu   : "); Serial.println(suhu);
-    Serial.print("Pintu  : "); Serial.println(statusPintuStr);
-    Serial.print("Buzzer : "); Serial.println(statusBuzzerStr);
-    Serial.println("-----------------------------");
+    Serial.print("[INFO] Suhu: "); Serial.print(suhu);
+    Serial.print(" | Pintu: "); Serial.print(statusPintuStr);
+    Serial.print(" | Buzzer: "); Serial.println(statusBuzzerStr);
 
     String jsonMsg = "{\"suhu\":" + String(suhu, 2) +
                      ",\"pintu\":\"" + statusPintuStr +
                      "\",\"buzzer\":\"" + statusBuzzerStr + "\"}";
-
-    Serial.print("Mengirim ke MQTT: ");
-    Serial.println(jsonMsg);
-
     client.publish(MQTT_TOPIC_SENSOR, jsonMsg.c_str());
   }
 }
 
-void tutupPintuHalus() {
-  Serial.println("Mulai gerakan: Servo1 (180°) & Servo2 (90°)...");
-    myServo.write(180); 
-    myServo2.write(180 - (180 / 2));
-
-    delay(1500);
-
-  if (digitalRead(DOOR_PIN) == LOW) {
-    Serial.println("SENSOR: Pintu tertutup! Mematikan Alarm segera...");
-
-    digitalWrite(BUZZER_PIN, LOW);
-    digitalWrite(LED_MERAH_PIN, LOW);
-    digitalWrite(LED_HIJAU_PIN, LOW); 
-
-    isPintuTerbuka = false;
-    statusBuzzerLokal = false;
-    statusBuzzerRemot = false;
-    // statusBuzzerSuhu TIDAK direset di sini karena kalau pintu nutup tapi suhu masih panas, buzzer harus tetap nyala
-    
-    isBuzzerOn = false;
-    timerPintuBerjalan = false; 
-  } else {
-    Serial.println("SENSOR: Pintu masih terdeteksi terbuka (Gagal nutup?)");
-  }
-
-  Serial.println("Menahan posisi kunci 1 detik...");
-  delay(1000); 
-}
-
 void setup() {
   Serial.begin(115200);
-  Serial.println("Sistem Dimulai...");
-
+  
   pinMode(DOOR_PIN, INPUT_PULLUP);
   pinMode(BUZZER_PIN, OUTPUT);
   pinMode(LED_HIJAU_PIN, OUTPUT);
   pinMode(LED_MERAH_PIN, OUTPUT);
   
-  digitalWrite(BUZZER_PIN, LOW);
-  digitalWrite(LED_HIJAU_PIN, LOW);
-  digitalWrite(LED_MERAH_PIN, LOW);
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
 
+  digitalWrite(BUZZER_PIN, LOW);
+  
   sensors.begin();
   myServo.attach(SERVO_PIN);
-  myServo.write(0);
+  myServo.write(0); // Standby (Buka)
   myServo2.attach(SERVO2_PIN); 
-  myServo2.write(180);
+  myServo2.write(180); // Standby (Buka)
 
   setupWifi();
-
   client.setServer(MQTT_BROKER, MQTT_PORT);
   client.setCallback(callback);
 }
 
 void loop() {
-  if (!client.connected()) {
-    reconnect();
-  }
+  if (!client.connected()) reconnect();
   client.loop();
 
-  bool currentDoorState = (digitalRead(DOOR_PIN) == HIGH);
-  
-  if(currentDoorState != isPintuTerbuka) {
-    if(currentDoorState) Serial.println("EVENT: Pintu Dibuka");
-    else Serial.println("EVENT: Pintu Ditutup");
-  }
-  
-  isPintuTerbuka = currentDoorState;
+  // Cek fisik pintu (switch) untuk update status real-time
+  bool switchState = (digitalRead(DOOR_PIN) == HIGH); // (pintu buka)
+  if (switchState && !isPintuTerbuka) isPintuTerbuka = true;
+  else if (!switchState && isPintuTerbuka) isPintuTerbuka = false;
 
+  handleUltrasonicOpen(); 
   handleSensorPublishing();
   handleDoorAlarm();
-  handleBuzzerControl(); 
+  handleBuzzerControl();
   handleGreenLed();
+  
+  delay(100);
 }

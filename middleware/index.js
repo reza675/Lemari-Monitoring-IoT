@@ -276,15 +276,15 @@ app.post('/api/control/servo', (req, res) => {
     
     console.log(`[API] Request: POST /api/control/servo - Action: ${action}`);
     
-    if (!action || action !== 'TUTUP') {
+    if (!action || (action !== 'TUTUP' && action !== 'BUKA')) {
       return res.status(400).json({
         success: false,
-        message: 'Demi keamanan, hanya perintah "TUTUP" yang diperbolehkan.'
+        message: 'Action harus "TUTUP" atau "BUKA".'
       });
     }
     
-    // Publish ke MQTT
-    client.publish('lemari/perintah/servo', 'TUTUP');
+    // Publish ke MQTT  
+    client.publish('lemari/perintah/servo', action);
     console.log(`[API] -> (MQTT) Mengirim ${action} ke ESP32`);
     
     res.json({

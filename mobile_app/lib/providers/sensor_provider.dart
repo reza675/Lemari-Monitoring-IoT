@@ -135,22 +135,23 @@ class SensorProvider with ChangeNotifier {
       }
     }
   }
+  Future<void> controlDoor(String action) async {
+    // Validasi input
+    if (action != 'BUKA' && action != 'TUTUP') return;
 
-  void closeDoor() async {
-    // Kalau make WebSocket yang lama
-    // _wsService.sendCommand('TUTUP_PAKSA'); 
-    
     final url = Uri.parse('http://$ipAddress:$_port/api/control/servo');
     try {
        await http.post(
          url, 
          headers: {"Content-Type": "application/json"},
-         body: jsonEncode({"action": "TUTUP"})
+         body: jsonEncode({"action": action})
        );
-       print("[API] Perintah TUTUP dikirim via HTTP");
+       print("[API] Perintah $action dikirim via HTTP");
     } catch (e) {
        print("[API] Gagal kirim perintah: $e");
-       _wsService.sendCommand('TUTUP_PAKSA');
+       // Fallback ke WebSocket jika HTTP gagal
+       // Pastikan logika websocket_service juga mendukung string dinamis ini
+       _wsService.sendCommand(action == 'TUTUP' ? 'TUTUP_PAKSA' : 'BUKA_PAKSA');
     }
   }
 
