@@ -71,7 +71,7 @@ class DashboardPage extends StatelessWidget {
                   showDialog(
                     context: context,
                     builder: (ctx) => AlertDialog(
-                      shape: RoundedRectangleBorder(
+                      shape: RoundedRectangleBorder(  
                         borderRadius: BorderRadius.circular(20),
                       ),
                       title: const Row(
