@@ -324,20 +324,43 @@ class DashboardPage extends StatelessWidget {
     );
   }
 
-  Widget _buildTemperatureCard(SensorData data) {
-    final isNormal = data.isSuhuNormal;
-    final tempColor = isNormal
-        ? const Color(0xFF2196F3)
-        : const Color(0xFFFF9800);
+Widget _buildTemperatureCard(SensorData data) {
+    // --- LOGIKA WARNA BARU ---
+    Color tempColor;
+    Color bgLightColor;
+    Color bgDarkColor;
+    String statusText;
+    IconData statusIcon;
+
+    if (data.isSuhuBahaya) {
+      // KONDISI >= 35 Derajat
+      tempColor = const Color(0xFFE53935); 
+      bgLightColor = Colors.red.shade50;
+      bgDarkColor = Colors.red.shade100;
+      statusText = 'BAHAYA';
+      statusIcon = Icons.fire_truck;
+    } else if (!data.isSuhuNormal) {
+      // KONDISI > 5 atau < -5 tapi
+      tempColor = const Color(0xFFFF9800);
+      bgLightColor = Colors.orange.shade50;
+      bgDarkColor = Colors.orange.shade100;
+      statusText = 'WARNING';
+      statusIcon = Icons.warning_rounded;
+    } else {
+      // KONDISI NORMAL
+      tempColor = const Color(0xFF2196F3);
+      bgLightColor = Colors.blue.shade50;
+      bgDarkColor = Colors.blue.shade100;
+      statusText = 'NORMAL';
+      statusIcon = Icons.check_circle_rounded;
+    }
 
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: isNormal
-              ? [Colors.white, Colors.blue.shade50]
-              : [Colors.white, Colors.orange.shade50],
+          colors: [Colors.white, bgLightColor],
         ),
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
@@ -381,46 +404,44 @@ class DashboardPage extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (!isNormal)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFFF9800), Color(0xFFF57C00)],
-                      ),
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.orange.withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.warning_rounded,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'ABNORMAL',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ],
-                    ),
+                // Badge Status
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
                   ),
+                  decoration: BoxDecoration(
+                    color: tempColor,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: tempColor.withOpacity(0.3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        statusIcon,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        statusText,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 20),
@@ -435,10 +456,11 @@ class DashboardPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
+            // Info Text Bawah
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.grey.shade100,
+                color: bgDarkColor.withOpacity(0.3),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -447,15 +469,17 @@ class DashboardPage extends StatelessWidget {
                   Icon(
                     Icons.info_outline_rounded,
                     size: 16,
-                    color: Colors.grey.shade700,
+                    color: Colors.grey.shade800,
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Normal: -5°C hingga 5°C',
+                    data.isSuhuBahaya 
+                        ? 'Suhu Kritis! Buzzer Aktif.' 
+                        : 'Normal: -5°C hingga 5°C',
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.grey.shade700,
-                      fontWeight: FontWeight.w500,
+                      color: Colors.grey.shade800,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],

@@ -107,13 +107,26 @@ class SensorProvider with ChangeNotifier {
 
   void _checkAlerts(SensorData data) {
     final now = DateTime.now();
-    if (!data.isSuhuNormal) {
+    // 1. Cek Suhu BAHAYA (>= 35)
+    if (data.isSuhuBahaya) {
+       if (_lastSuhuAlert == null ||
+          now.difference(_lastSuhuAlert!) > _alertCooldown) {
+        _notificationService.showCriticalAlert(data.suhu); 
+        
+        _lastSuhuAlert = now;
+      }
+    } 
+    // 2. Cek Suhu Warning 
+    else if (!data.isSuhuNormal) {
       if (_lastSuhuAlert == null ||
           now.difference(_lastSuhuAlert!) > _alertCooldown) {
+        
         _notificationService.showSuhuAlert(data.suhu);
+        
         _lastSuhuAlert = now;
       }
     }
+    // 3. Cek Pintu
     if (data.isPintuTerbuka && data.isBuzzerOn) {
       if (_lastPintuAlert == null ||
           now.difference(_lastPintuAlert!) > _alertCooldown) {

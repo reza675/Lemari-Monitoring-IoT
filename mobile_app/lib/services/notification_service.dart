@@ -86,6 +86,14 @@ class NotificationService {
       priority: NotificationPriority.high,
     );
   }
+
+  Future<void> showCriticalAlert(double suhu) async {
+    await showNotification(
+      title: 'HERMES ALARM: SUHU KRITIS! 🔥',
+      body: 'Suhu mencapai $suhu°C. Buzzer dinyalakan otomatis. Segera periksa!',
+      priority: NotificationPriority.high,
+    );
+  }
 }
 
 enum NotificationPriority { low, medium, high }

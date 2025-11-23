@@ -32,4 +32,5 @@ class SensorData {
   bool get isPintuTerbuka => pintu.toLowerCase() == 'terbuka';
   bool get isBuzzerOn => buzzer.toUpperCase() == 'ON';
   bool get isSuhuNormal => suhu >= -5 && suhu <= 5;
+  bool get isSuhuBahaya => suhu >= 35.0;
 }
